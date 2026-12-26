@@ -126,11 +126,21 @@ final class Validator implements ValidatorInterface
         $violations = $this->validator->validate($this->data, $this->rules, $this->groups());
 
         foreach ($violations as $violation) {
-            $this->errors[$violation->getPropertyPath()][] = $this->say(
+            $this->errors[self::fieldOf($violation->getPropertyPath())][] = $this->say(
                 $violation->getMessageTemplate(),
                 $violation->getParameters(),
             );
         }
+    }
+
+    /**
+     * Symfony writes the path of a violation in array data as `[email]`, while the field is `email`. Only the
+     * leading index is unwrapped: a path below the field keeps its tail, so `[tags][0]` becomes `tags[0]`, which is
+     * how Symfony writes it for an object property.
+     */
+    private static function fieldOf(string $propertyPath): string
+    {
+        return preg_replace('/^\[([^\]]*)\]/', '$1', $propertyPath) ?? $propertyPath;
     }
 
     private static function hasField(mixed $fields, string $field): bool

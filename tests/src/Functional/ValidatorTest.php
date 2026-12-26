@@ -89,7 +89,7 @@ final class ValidatorTest extends TestCase
         $validator = $this->validate(['name' => '', 'email' => 'foo'], self::groupedRules(), $context);
 
         Assert::same($validator->getContext(), $context);
-        Assert::same(\array_keys($validator->getErrors()), ['[name]']);
+        Assert::same(\array_keys($validator->getErrors()), ['name']);
     }
 
     public function testWithObjectContextValidatesDefaultGroup(): void
@@ -99,7 +99,7 @@ final class ValidatorTest extends TestCase
             ->withContext($context);
 
         Assert::same($validator->getContext(), $context);
-        Assert::same(\array_keys($validator->getErrors()), ['[name]']);
+        Assert::same(\array_keys($validator->getErrors()), ['name']);
     }
 
     public function testContextWithNonGroupItemValidatesDefaultGroup(): void
@@ -108,7 +108,7 @@ final class ValidatorTest extends TestCase
         $validator = $this->validate(['name' => '', 'email' => 'foo'], self::groupedRules(), $context);
 
         Assert::same($validator->getContext(), $context);
-        Assert::same(\array_keys($validator->getErrors()), ['[name]']);
+        Assert::same(\array_keys($validator->getErrors()), ['name']);
     }
 
     public function testGroupContextsSelectValidationGroups(): void
@@ -119,7 +119,7 @@ final class ValidatorTest extends TestCase
             $validator = $this->validate(['name' => '', 'email' => 'foo'], self::groupedRules(), $context);
 
             Assert::same($validator->getContext(), $context);
-            Assert::same(\array_keys($validator->getErrors()), ['[email]']);
+            Assert::same(\array_keys($validator->getErrors()), ['email']);
         }
     }
 
@@ -183,12 +183,47 @@ final class ValidatorTest extends TestCase
         Assert::false($validator->hasValue('missing'));
     }
 
-    #[Skip('Bug: errors of array data are keyed by the property path "[email]", so hasError("email") is false')]
     public function testHasErrorForArrayData(): void
     {
         $validator = $this->validate(['email' => 'foo'], ['email' => [new Constraints\Email()]]);
 
         Assert::true($validator->hasError('email'));
+        Assert::false($validator->hasError('[email]'));
+        Assert::false($validator->hasError('username'));
+    }
+
+    public function testErrorsOfArrayDataAreKeyedByFieldName(): void
+    {
+        $validator = $this->validate(
+            ['username' => '', 'email' => 'foo'],
+            ['username' => [new Constraints\NotBlank()], 'email' => [new Constraints\Email()]],
+        );
+
+        Assert::same(\array_keys($validator->getErrors()), ['username', 'email']);
+    }
+
+    public function testErrorsBelowAFieldOfArrayDataKeepTheirPath(): void
+    {
+        $validator = $this->validate(
+            ['address' => ['city' => ''], 'tags' => ['php', '']],
+            [
+                'address' => new Constraints\Collection(['city' => new Constraints\NotBlank()]),
+                'tags' => new Constraints\All([new Constraints\NotBlank()]),
+            ],
+        );
+
+        Assert::same(\array_keys($validator->getErrors()), ['address[city]', 'tags[1]']);
+    }
+
+    public function testErrorsBelowAPropertyOfObjectDataAreNotChanged(): void
+    {
+        $data = new class {
+            /** @var list<string> */
+            #[Constraints\All([new Constraints\NotBlank()])]
+            public array $tags = ['php', ''];
+        };
+
+        Assert::same(\array_keys($this->validate($data)->getErrors()), ['tags[1]']);
     }
 
     public function testValueOfObjectData(): void
