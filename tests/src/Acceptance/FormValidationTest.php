@@ -6,7 +6,6 @@ namespace Spiral\Validation\Symfony\Tests\Acceptance;
 
 use Spiral\Validation\Symfony\Tests\Acceptance\Support\ServesApp;
 use Testo\Assert;
-use Testo\Skip;
 use Testo\Test;
 
 /**
@@ -79,7 +78,6 @@ final class FormValidationTest
         Assert::count(self::assertRejected($response), 2);
     }
 
-    #[Skip('Bug: errors of a filter definition are keyed by the property path, e.g. "[email]" instead of "email"')]
     public function testErrorsOfFormWithDefinitionAreKeyedByFieldName(): void
     {
         $response = self::server()->post(
